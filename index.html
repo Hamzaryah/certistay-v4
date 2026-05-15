@@ -1,0 +1,228 @@
+<!doctype html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>CertiStay V4 Live</title>
+<style>
+*{box-sizing:border-box}
+:root{--bg:#080b11;--card:#141a24;--card2:#101722;--gold:#e7c27b;--text:#fff;--muted:#aeb6c2;--line:rgba(255,255,255,.12)}
+body{margin:0;background:radial-gradient(circle at top right,#202838 0,#080b11 42%,#05070b 100%);color:var(--text);font-family:Arial,sans-serif}
+.app{max-width:950px;margin:auto;padding:22px 18px 90px}
+.logo{font-size:28px;font-weight:900;margin-bottom:16px}.logo span{color:var(--gold)}
+.card{background:linear-gradient(180deg,rgba(255,255,255,.08),rgba(255,255,255,.035));border:1px solid var(--line);border-radius:28px;padding:24px;margin:18px 0;box-shadow:0 20px 60px rgba(0,0,0,.35)}
+h1{font-size:50px;line-height:.95;margin:8px 0 16px}h2{font-size:30px;margin:0 0 14px}
+p{color:var(--muted);line-height:1.5}
+input,select,button{width:100%;font-size:16px;padding:15px;border-radius:16px;margin:8px 0}
+input,select{background:#fff;color:#111;border:0}
+button{background:linear-gradient(135deg,#e7c27b,#ffe1aa);border:0;font-weight:900;color:#111}
+button.dark{background:#0d121b;color:#fff;border:1px solid var(--line)}
+button.green{background:#163b26;color:#caffdd;border:1px solid rgba(65,209,125,.35)}
+button.red{background:#422;color:#ffdada;border:1px solid rgba(255,107,107,.35)}
+.screen{display:none}.screen.active{display:block}
+.tabs{position:fixed;bottom:0;left:0;right:0;display:grid;grid-template-columns:repeat(4,1fr);gap:8px;background:rgba(8,11,17,.94);border-top:1px solid var(--line);padding:9px;z-index:20}
+.tabs button{margin:0;background:#151b26;color:#d5d9e0;border:1px solid var(--line);font-size:13px;padding:12px 6px}
+.tabs button.active{background:linear-gradient(135deg,#e7c27b,#ffe1aa);color:#111}
+.badge{display:inline-block;border:1px solid rgba(231,194,123,.4);color:#e7c27b;border-radius:999px;padding:8px 12px;font-size:12px;letter-spacing:.08em;text-transform:uppercase}
+.code{font-family:monospace;background:#05070a;border:1px solid var(--line);border-radius:12px;padding:12px;word-break:break-all;color:#dce3ee}
+.ok{background:rgba(65,209,125,.14);border:1px solid rgba(65,209,125,.35);padding:14px;border-radius:16px;color:#caffdd;margin:10px 0}
+.warn{background:rgba(231,194,123,.14);border:1px solid rgba(231,194,123,.35);padding:14px;border-radius:16px;color:#ffe3a8;margin:10px 0}
+.danger{background:rgba(255,107,107,.14);border:1px solid rgba(255,107,107,.35);padding:14px;border-radius:16px;color:#ffdada;margin:10px 0}
+.item{border-top:1px solid var(--line);padding:14px 0}.item:first-child{border-top:0}
+.status{display:inline-block;border-radius:999px;padding:6px 10px;font-size:12px;font-weight:900}
+.created{background:#333;color:#ddd}.waiting{background:#332b14;color:#ffd77a}.authorized{background:#123820;color:#8bffb5}.refused{background:#3a1717;color:#ff9c9c}.checkedout{background:#123820;color:#8bffb5}
+.receipt{background:#fff;color:#111;border-radius:22px;padding:22px}.receipt p{color:#333}.kv{display:grid;grid-template-columns:140px 1fr;border-top:1px solid #ddd;padding:9px 0}.kv b{color:#555}
+.small{font-size:13px;color:var(--muted)}
+@media print{body{background:#fff;color:#111}.tabs,.noPrint,.card:not(.printArea){display:none!important}.printArea{box-shadow:none;border:0}.receipt{display:block}}
+</style>
+</head>
+<body>
+<div class="app">
+<div class="logo noPrint">Certi<span>Stay</span> Live</div>
+
+<section id="home" class="screen active">
+<div class="card">
+<span class="badge">V4 live database</span>
+<h1>Check‑in digitale reale.</h1>
+<p>Questa versione salva le prenotazioni online: il link ospite funziona anche da un altro telefono.</p>
+<button onclick="show('host')">Entra come host</button>
+<button class="dark" onclick="show('guest')">Apri come ospite</button>
+</div>
+</section>
+
+<section id="host" class="screen">
+<div class="card">
+<h2>Host dashboard</h2>
+<input id="guestName" placeholder="Nome ospite">
+<input id="bookingCode" placeholder="Codice prenotazione es. 12345">
+<input id="propertyName" placeholder="Appartamento es. Milano, Via Certosa 10">
+<input id="checkinDate" type="datetime-local">
+<input id="checkoutDate" type="datetime-local">
+<select id="accessType">
+<option>Keybox / locker chiavi</option>
+<option>Codice temporaneo</option>
+<option>Istruzioni check-in</option>
+</select>
+<button onclick="createReservation()">Genera link ospite</button>
+<div id="createdOut"></div>
+</div>
+
+<div class="card">
+<h2>Richieste in arrivo</h2>
+<div id="requestsOut"><div class="warn">Caricamento...</div></div>
+</div>
+
+<div class="card">
+<h2>Storico prenotazioni</h2>
+<div id="historyOut"><div class="warn">Caricamento...</div></div>
+</div>
+</section>
+
+<section id="guest" class="screen">
+<div class="card">
+<h2>Ospite</h2>
+<input id="guestBookingInput" placeholder="Codice prenotazione">
+<button onclick="loadGuest()">Apri prenotazione</button>
+<div id="guestPageOut"></div>
+</div>
+</section>
+
+<section id="receiptScreen" class="screen">
+<div class="card printArea">
+<h2>Ricevuta CertiStay</h2>
+<div id="receiptOut"></div>
+<button class="noPrint" onclick="window.print()">Scarica / stampa PDF</button>
+</div>
+</section>
+
+<section id="connect" class="screen">
+<div class="card">
+<h2>Integrazioni future</h2>
+<div class="item"><b>Manuale</b><br><span class="small">Host crea prenotazione manualmente.</span></div>
+<div class="item"><b>iCal / Airbnb / Booking</b><br><span class="small">Import automatico prenotazioni.</span></div>
+<div class="item"><b>Channel manager / PMS</b><br><span class="small">Versione professionale per property manager.</span></div>
+</div>
+</section>
+</div>
+
+<div class="tabs noPrint">
+<button id="t-home" class="active" onclick="show('home')">Home</button>
+<button id="t-host" onclick="show('host')">Host</button>
+<button id="t-guest" onclick="show('guest')">Ospite</button>
+<button id="t-connect" onclick="show('connect')">Pro</button>
+</div>
+
+<script src="https://www.gstatic.com/firebasejs/10.12.5/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.5/firebase-database-compat.js"></script>
+<script>
+const firebaseConfig={
+ apiKey:"AIzaSyBvXm-Qt7_9wsvuPJ-0fzqlAfp6xXKTecc",
+ authDomain:"cassetta-certificata.firebaseapp.com",
+ databaseURL:"https://cassetta-certificata-default-rtdb.europe-west1.firebasedatabase.app",
+ projectId:"cassetta-certificata",
+ storageBucket:"cassetta-certificata.firebasestorage.app",
+ messagingSenderId:"541942004521",
+ appId:"1:541942004521:web:a1ee03e8fd76f89580d538"
+};
+firebase.initializeApp(firebaseConfig);
+const db=firebase.database();
+const ROOT="certistayV4/reservations";
+let currentBooking=null;
+let hostStarted=false;
+
+function esc(s){return String(s||"").replace(/[<>&"]/g,m=>({"<":"&lt;",">":"&gt;","&":"&amp;",'"':"&quot;"}[m]))}
+function fmt(v){return v?new Date(v).toLocaleString("it-IT"):"-"}
+function statusLabel(s){return {created:"CREATA",waiting:"RICHIESTA IN ATTESA",authorized:"CHECK-IN AUTORIZZATO",refused:"RIFIUTATA",checkedout:"CHECK-OUT EFFETTUATO"}[s]||s}
+function badge(s){return '<span class="status '+(s||"created")+'">'+statusLabel(s)+'</span>'}
+function now(){return new Date().toISOString()}
+
+function show(id){
+ document.querySelectorAll(".screen").forEach(x=>x.classList.remove("active"));
+ document.getElementById(id).classList.add("active");
+ document.querySelectorAll(".tabs button").forEach(x=>x.classList.remove("active"));
+ let t=document.getElementById("t-"+id); if(t)t.classList.add("active");
+ if(id==="host" && !hostStarted){startHostLive(); hostStarted=true;}
+}
+
+async function createReservation(){
+ const guest=guestName.value.trim(), booking=bookingCode.value.trim(), property=propertyName.value.trim();
+ if(!guest||!booking||!property){alert("Compila nome, codice prenotazione e appartamento.");return}
+ const r={guest,booking,property,checkin:checkinDate.value||"",checkout:checkoutDate.value||"",accessType:accessType.value,status:"created",createdAt:now(),updatedAt:now()};
+ await db.ref(ROOT+"/"+booking).set(r);
+ const link=location.origin+location.pathname+"?booking="+encodeURIComponent(booking);
+ createdOut.innerHTML='<div class="ok"><b>Prenotazione salvata online.</b><br>Link ospite:<div class="code">'+link+'</div><button class="dark" onclick="copyText(\\''+link+'\\')">Copia link</button></div>';
+ guestBookingInput.value=booking;
+}
+
+function copyText(t){navigator.clipboard&&navigator.clipboard.writeText(t);alert("Link copiato");}
+
+function startHostLive(){
+ db.ref(ROOT).on("value",snap=>{
+   const all=snap.val()||{};
+   const list=Object.values(all).sort((a,b)=>(b.createdAt||"").localeCompare(a.createdAt||""));
+   const waiting=list.filter(r=>r.status==="waiting");
+   requestsOut.innerHTML=waiting.length?waiting.map(r=>'<div class="item"><b>'+esc(r.guest)+'</b> '+badge(r.status)+'<br>Codice: '+esc(r.booking)+'<br>Appartamento: '+esc(r.property)+'<br>Richiesta: '+fmt(r.requestAt)+'<button class="green" onclick="hostDecision(\\''+esc(r.booking)+'\\',\\'authorized\\')">Autorizza check-in</button><button class="red" onclick="hostDecision(\\''+esc(r.booking)+'\\',\\'refused\\')">Rifiuta</button></div>').join(""):'<div class="warn">Nessuna richiesta in arrivo.</div>';
+   historyOut.innerHTML=list.length?list.map(r=>'<div class="item"><b>'+esc(r.guest)+'</b> '+badge(r.status)+'<br>Codice: '+esc(r.booking)+' • '+esc(r.property)+'<button class="dark" onclick="openReceipt(\\''+esc(r.booking)+'\\')">Ricevuta</button></div>').join(""):'<div class="warn">Nessuna prenotazione.</div>';
+ });
+}
+
+async function loadGuest(){
+ const code=guestBookingInput.value.trim();
+ const snap=await db.ref(ROOT+"/"+code).get();
+ const r=snap.val();
+ if(!r){guestPageOut.innerHTML='<div class="danger">Prenotazione non trovata.</div>';return}
+ currentBooking=code;
+ renderGuest(r);
+ db.ref(ROOT+"/"+code).on("value",s=>{
+   const live=s.val();
+   if(live && currentBooking===code)renderGuest(live);
+ });
+}
+
+function renderGuest(r){
+ let actions="";
+ if(r.status==="created"){
+   actions='<button onclick="requestCheckin()">Richiedi check-in</button>';
+ } else if(r.status==="waiting"){
+   actions='<div class="warn">Richiesta inviata all’host. Attendi autorizzazione.</div>';
+ } else if(r.status==="authorized"){
+   actions='<div class="ok"><b>Check-in autorizzato.</b><br>'+esc(r.accessType)+' disponibile.</div><button onclick="requestCheckout()">Conferma check-out</button>';
+ } else if(r.status==="refused"){
+   actions='<div class="danger">Richiesta rifiutata. Contatta l’host.</div>';
+ } else if(r.status==="checkedout"){
+   actions='<div class="ok"><b>Check-out registrato.</b><br>Grazie per il soggiorno.</div>';
+ }
+ guestPageOut.innerHTML='<div class="card" style="background:#0d121b"><span class="badge">Prenotazione</span><h2>Benvenuto, '+esc(r.guest)+'</h2><p>Codice: <b>'+esc(r.booking)+'</b><br>Appartamento: <b>'+esc(r.property)+'</b><br>Check-in: '+fmt(r.checkin)+'<br>Check-out: '+fmt(r.checkout)+'</p>'+actions+'</div>';
+}
+
+async function requestCheckin(){
+ if(!currentBooking)return;
+ await db.ref(ROOT+"/"+currentBooking).update({status:"waiting",requestAt:now(),updatedAt:now()});
+}
+
+async function hostDecision(code,decision){
+ await db.ref(ROOT+"/"+code).update({status:decision,decisionAt:now(),updatedAt:now()});
+ openReceipt(code);
+}
+
+async function requestCheckout(){
+ if(!currentBooking)return;
+ await db.ref(ROOT+"/"+currentBooking).update({status:"checkedout",checkoutRealAt:now(),updatedAt:now()});
+ openReceipt(currentBooking);
+}
+
+async function openReceipt(code){
+ const snap=await db.ref(ROOT+"/"+code).get();
+ const r=snap.val(); if(!r){alert("Ricevuta non trovata");return}
+ receiptOut.innerHTML='<div class="receipt"><h2>CertiStay Receipt</h2><p>Registro check-in/check-out</p><div class="kv"><b>Ospite</b><span>'+esc(r.guest)+'</span></div><div class="kv"><b>Prenotazione</b><span>'+esc(r.booking)+'</span></div><div class="kv"><b>Appartamento</b><span>'+esc(r.property)+'</span></div><div class="kv"><b>Accesso</b><span>'+esc(r.accessType)+'</span></div><div class="kv"><b>Check-in previsto</b><span>'+fmt(r.checkin)+'</span></div><div class="kv"><b>Check-out previsto</b><span>'+fmt(r.checkout)+'</span></div><div class="kv"><b>Richiesta</b><span>'+fmt(r.requestAt)+'</span></div><div class="kv"><b>Decisione host</b><span>'+fmt(r.decisionAt)+'</span></div><div class="kv"><b>Check-out reale</b><span>'+fmt(r.checkoutRealAt)+'</span></div><div class="kv"><b>Esito</b><span>'+statusLabel(r.status)+'</span></div></div>';
+ show("receiptScreen");
+}
+
+(function init(){
+ const params=new URLSearchParams(location.search);
+ const booking=params.get("booking");
+ if(booking){guestBookingInput.value=booking;show("guest");loadGuest();}
+})();
+</script>
+</body>
+</html>
